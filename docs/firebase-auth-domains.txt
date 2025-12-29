@@ -1,0 +1,5 @@
+studio-7467648782-62f7c.web.app
+studio-7467648782-62f7c.firebaseapp.com
+6000-firebase-studio-1765818183734.cluster-thle3dudhffpwss7zs5hxaeu2o.cloudworkstations.dev
+localhost
+127.0.0.1

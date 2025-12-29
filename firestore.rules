@@ -1,0 +1,71 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isUser(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    
+    function getUserRole(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    }
+    
+    function isAdmin() {
+      // Check for a custom claim OR a role in the user's document.
+      // Prioritize claims for production, but allow doc-based for dev flexibility.
+      return request.auth != null && (request.auth.token.role == 'admin' || getUserRole(request.auth.uid) == 'admin');
+    }
+
+    match /users/{userId} {
+      // Un usuario puede leer y escribir su propio perfil.
+      allow read, update: if isUser(userId) || isAdmin();
+      
+      // Un usuario puede crear su propio perfil.
+      allow create: if isUser(userId);
+      
+      // Cualquiera autenticado puede listar conductores para el matching.
+      // La query del cliente DEBE filtrar por `where('role', '==', 'driver')`.
+      allow list: if request.auth != null;
+
+      match /documents/{docId} {
+        // Solo el usuario o un admin pueden manejar los documentos
+        allow read, write: if isUser(userId) || isAdmin();
+      }
+    }
+
+    match /rides/{rideId} {
+      // Un usuario autenticado puede crear un viaje para sí mismo.
+      allow create: if request.auth != null 
+                    && request.resource.data.passengerId == request.auth.uid;
+      
+      // El pasajero, el conductor asignado o un admin pueden leer el viaje.
+      allow read: if request.auth != null && (
+        resource.data.passengerId == request.auth.uid ||
+        resource.data.driverId == request.auth.uid ||
+        isAdmin()
+      );
+
+      // Reglas de actualización del viaje
+      allow update: if request.auth != null && (
+        // El pasajero puede cancelar si está buscando o se le ha ofertado a alguien
+        ( resource.data.passengerId == request.auth.uid && request.resource.data.status == 'cancelled' && resource.data.status in ['searching', 'offered'] ) ||
+        // El conductor puede aceptar la oferta que se le hizo a él
+        ( resource.data.driverId == request.auth.uid && request.resource.data.status == 'offered' && request.resource.data.status == 'accepted' ) ||
+        // El conductor puede actualizar el estado durante el viaje
+        ( resource.data.driverId == request.auth.uid && resource.data.status in ['accepted', 'arrived', 'started', 'paused'] ) ||
+        // El sistema (o un admin) puede actualizar el viaje
+        isAdmin()
+      );
+    }
+    
+    // Reglas genéricas para otras colecciones, se ajustarán si es necesario.
+    match /ride_offers/{offerId} { allow read, write: if isAdmin(); }
+    match /admin_logs/{logId} { allow read, list: if isAdmin(); allow write: if false; }
+    match /driver_weeks/{weekId} { allow read, write: if isAdmin() || (resource.data.driverId == request.auth.uid); }
+    match /transactions/{transactionId} { allow read, write: if isAdmin(); }
+    match /driver_months/{monthId} { allow read, write: if isAdmin(); }
+    match /monthly_pools/{monthId} { allow read, write: if isAdmin(); }
+    match /notifications/{notificationId} { allow read, write: if request.auth != null; } // Simplificado para beta
+  }
+}

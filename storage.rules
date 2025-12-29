@@ -1,0 +1,35 @@
+
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Reglas para los documentos de los conductores
+    match /driver_documents/{userId}/{fileName} {
+
+      // Lectura: Solo el conductor autenticado puede leer sus propios archivos.
+      allow read: if request.auth != null
+        && request.auth.uid == userId;
+
+      // Escritura (subida/reemplazo):
+      allow write: if request.auth != null
+        // El UID del usuario debe coincidir con el del path.
+        && request.auth.uid == userId
+        // Limitar el tamaño del archivo a 5MB.
+        && request.resource.size < 5 * 1024 * 1024
+        // Asegurarse de que el archivo sea una imagen.
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Reglas para las fotos de perfil
+    match /profilePictures/{userId} {
+        
+        // Lectura: Cualquiera puede leer las fotos de perfil (necesario para mostrar avatares).
+        allow read: if true;
+
+        // Escritura: Solo el usuario autenticado puede subir/actualizar su propia foto.
+        allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+  }
+}

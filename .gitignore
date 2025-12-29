@@ -1,0 +1,5 @@
+.next/
+node_modules/
+.firebase/**/.next/cache/
+.firebase/studio-*/functions/.next/cache/
+.firebase/vamo-web/functions/.next/cache/

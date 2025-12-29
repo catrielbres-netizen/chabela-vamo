@@ -1,0 +1,433 @@
+
+{
+  "entities": {
+    "user": {
+      "title": "User Profile",
+      "description": "Represents a user in the system, who can be a passenger, driver, or admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email used for login and password recovery."
+        },
+        "nombreCompleto": {
+          "type": "string"
+        },
+        "telefono": {
+          "type": "string",
+          "description": "Must be unique across all users. Stored in E.164 format."
+        },
+        "creadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Should use serverTimestamp() on creation."
+        },
+        "profileCompleted": {
+            "type": "boolean",
+            "description": "Set to true once the user completes their initial profile setup."
+        },
+        "role": {
+            "type": "string",
+            "enum": ["passenger", "driver", "admin"],
+            "description": "The role of the user in the system."
+        },
+        "isOnline": {
+            "type": "boolean",
+            "description": "Indicates if a driver is currently online and available for rides."
+        },
+        "activeRideId": {
+            "type": "string",
+            "description": "If the user (driver or passenger) is in an active ride, this holds the ID of the ride document."
+        },
+        "lastOnlineAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of the last time the driver changed their online status."
+        },
+        "services": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["premium", "privado", "express"]
+            },
+            "description": "List of service types the driver is approved for."
+        },
+        "vamoPoints": {
+          "type": "number",
+          "description": "Accumulated reward points."
+        },
+        "discountBalance": {
+          "type": "number",
+          "description": "Available discount percentage."
+        },
+        "welcomeBonusUsed": {
+          "type": "boolean",
+          "description": "Flag to indicate if the welcome bonus has been used."
+        },
+        "referralCode": {
+          "type": "string",
+          "description": "The user's unique referral code."
+        },
+        "referredBy": {
+          "type": "string",
+          "description": "The referral code of the user who referred them."
+        },
+        "driverStatus": {
+            "type": "string",
+            "enum": ["pending_docs", "active", "suspended", "under_review"],
+            "description": "The current operational status of a driver."
+        },
+        "docsDeadline": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The deadline for a driver to submit their required documents."
+        },
+        "docsFlow": {
+            "type": "object",
+            "description": "Manages the state of the WhatsApp document submission flow.",
+            "properties": {
+                "current": {
+                    "type": "string",
+                    "description": "The current document being requested from the driver (e.g., 'dni_frente', 'licencia'). Null if completed."
+                },
+                 "lastUpdated": {
+                    "type": "string",
+                    "format": "date-time"
+                 }
+            }
+        }
+      },
+      "required": ["uid", "telefono", "creadoEn", "role", "referralCode"]
+    },
+    "driver": {
+      "title": "Driver Profile",
+      "description": "Represents a driver in the system.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID."
+        },
+        "nombreCompleto": {
+          "type": "string"
+        },
+        "telefono": {
+          "type": "string"
+        },
+        "vehiculo": {
+          "type": "object",
+          "properties": {
+            "marca": {
+              "type": "string"
+            },
+            "modelo": {
+              "type": "string"
+            },
+            "anio": {
+              "type": "number"
+            },
+            "patente": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "marca",
+            "modelo",
+            "anio",
+            "patente"
+          ]
+        },
+        "numeroLicencia": {
+          "type": "string"
+        },
+        "rating": {
+          "type": "number",
+          "description": "Calculated automatically, not editable by driver."
+        },
+        "viajesTotales": {
+          "type": "number",
+          "description": "Calculated automatically, not editable by driver."
+        },
+        "estado": {
+          "type": "string",
+          "enum": [
+            "PENDIENTE",
+            "APROBADO",
+            "SUSPENDIDO"
+          ],
+          "description": "Managed by admin, not editable by driver."
+        },
+        "estaOnline": {
+          "type": "boolean"
+        },
+        "services": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["premium", "privado", "express"]
+            },
+            "description": "List of service types the driver is approved for."
+        },
+        "ubicacionActual": {
+          "type": "object",
+          "description": "Must be stored as a Firestore GeoPoint.",
+          "properties": {
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            }
+          }
+        },
+        "creadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Should use serverTimestamp() on creation."
+        },
+        "actualizadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Should use serverTimestamp() on update."
+        },
+        "lastOnlineAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Should use serverTimestamp() on status change."
+        },
+        "rechazosConsecutivos": {
+          "type": "number",
+          "description": "Internal counter for ride offer rejections."
+        },
+        "noRespuestas": {
+          "type": "number",
+          "description": "Internal counter for expired ride offers."
+        }
+      },
+      "required": [
+        "uid",
+        "nombreCompleto",
+        "telefono",
+        "vehiculo",
+        "numeroLicencia",
+        "estado",
+        "creadoEn"
+      ]
+    },
+    "ride": {
+      "title": "Ride",
+      "description": "Represents a single ride request and its lifecycle.",
+      "type": "object",
+      "properties": {
+        "passengerId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "status": { "type": "string", "enum": ["searching", "offered", "accepted", "arrived", "started", "paused", "finished", "cancelled", "rejected"] },
+        "origin": { "type": "string" },
+        "destination": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "cancelledBy": { "type": "string", "enum": ["passenger", "driver", "system"] },
+        "serviceType": { "type": "string", "enum": ["premium", "privado", "express"] },
+        "fareOriginal": { "type": "number" },
+        "appliedBonuses": { "type": "number" },
+        "discountPercentApplied": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "farePaid": { "type": "number" },
+        "vamoPointsEarned": { "type": "number" },
+        "vamoCommissionPercent": { "type": "number" },
+        "vamoCommissionTotal": { "type": "number" },
+        "vamoOperational": { "type": "number" },
+        "vamoMonthlyPool": { "type": "number" },
+        "commissionFinalToPay": { "type": "number" },
+        "rejectedDrivers": {
+            "type": "array",
+            "items": { "type": "string" }
+        },
+        "offerExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp indicating when the current ride offer to a driver expires."
+        },
+        "cancellationFee": {
+          "type": "number",
+          "description": "Fee charged to the passenger for a late cancellation."
+        },
+        "cancelledAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["passengerId", "status", "origin", "destination", "createdAt", "serviceType"]
+    },
+    "rideOffer": {
+      "title": "Ride Offer",
+      "description": "An offer for a ride sent to a specific driver.",
+      "type": "object",
+      "properties": {
+        "driverId": { "type": "string" },
+        "rideId": { "type": "string" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": [ "PENDING", "ACCEPTED", "REJECTED", "EXPIRED" ]},
+        "sentAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [ "driverId", "rideId", "expiresAt", "status" ]
+    },
+    "driverDocument": {
+        "title": "Driver Document",
+        "description": "A document uploaded by a driver, like a license or insurance.",
+        "type": "object",
+        "properties": {
+            "type": { "type": "string", "enum": ["dni_frente", "dni_dorso", "licencia", "cedula_vehiculo", "seguro"] },
+            "fileUrl": { "type": "string", "format": "uri" },
+            "uploadedAt": { "type": "string", "format": "date-time" },
+            "status": { "type": "string", "enum": ["missing", "uploaded", "approved", "rejected"] }
+        },
+        "required": ["type", "fileUrl", "uploadedAt", "status"]
+    },
+    "transaction": {
+      "title": "Transaction",
+      "description": "Represents a financial transaction for a driver.",
+      "type": "object",
+      "properties": {
+        "driverId": { "type": "string" },
+        "rideId": { "type": "string" },
+        "monto": { "type": "number" },
+        "tipo": { "type": "string", "enum": [ "GANANCIA", "BONO", "PENALIZACION" ] },
+        "creadoEn": { "type": "string", "format": "date-time" }
+      },
+      "required": [ "driverId", "monto", "tipo", "creadoEn" ]
+    },
+    "driverWeek": {
+        "title": "Driver Week Summary",
+        "description": "Weekly summary of a driver's performance and commission payments.",
+        "type": "object",
+        "properties": {
+            "week": { "type": "string", "description": "Week identifier, e.g., '2025-W09'." },
+            "driverId": { "type": "string" },
+            "totalTrips": { "type": "number" },
+            "commissionDue": { "type": "number" },
+            "commissionPaid": { "type": "boolean", "default": false },
+            "paidAt": { "type": "string", "format": "date-time" },
+            "paidOnTime": { "type": "boolean", "description": "True if paid between Sunday 18:00-20:00." },
+            "notified": { "type": "boolean", "default": false, "description": "True if a payment reminder has been sent." }
+        },
+        "required": ["week", "driverId", "totalTrips", "commissionDue"]
+    },
+    "driverMonth": {
+        "title": "Driver Month Summary",
+        "description": "Monthly summary for pool qualification.",
+        "type": "object",
+        "properties": {
+            "month": { "type": "string", "description": "Month identifier, e.g., '2025-03'." },
+            "driverId": { "type": "string" },
+            "completedTrips": { "type": "number" },
+            "allWeeksPaidOnTime": { "type": "boolean" },
+            "qualifiesForPool": { "type": "boolean" },
+            "poolReward": { "type": "number", "description": "Amount awarded from the pool." }
+        },
+        "required": ["month", "driverId", "completedTrips", "allWeeksPaidOnTime", "qualifiesForPool"]
+    },
+    "monthlyPool": {
+        "title": "Monthly Pool",
+        "description": "Summary of the monthly driver bonus pool.",
+        "type": "object",
+        "properties": {
+            "month": { "type": "string", "description": "Month identifier, e.g., '2025-03'."},
+            "totalCollected": { "type": "number" },
+            "qualifiedDrivers": { "type": "number" },
+            "amountPerDriver": { "type": "number" }
+        },
+        "required": ["month", "totalCollected", "qualifiedDrivers", "amountPerDriver"]
+    },
+    "adminLog": {
+        "title": "Admin Audit Log",
+        "description": "Represents a single action taken by an administrator in the system.",
+        "type": "object",
+        "properties": {
+          "adminId": { "type": "string" },
+          "adminName": { "type": "string" },
+          "action": { "type": "string", "description": "e.g., 'approve_document', 'suspend_driver', 'update_pricing'" },
+          "targetType": { "type": "string", "description": "e.g., 'user', 'document', 'config'" },
+          "targetId": { "type": "string" },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "details": { "type": "object", "description": "Contextual details of the action." }
+        },
+        "required": ["adminId", "action", "targetType", "targetId", "timestamp"]
+    },
+    "notification": {
+        "title": "Notification",
+        "description": "Represents a single notification sent to a user.",
+        "type": "object",
+        "properties": {
+          "userId": { "type": "string" },
+          "type": { "type": "string", "enum": ["weekly_commission", "document_rejected", "account_approved"] },
+          "title": { "type": "string" },
+          "message": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "read": { "type": "boolean", "default": false }
+        },
+        "required": ["userId", "type", "title", "message", "createdAt"]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "phone"
+    ]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/user" },
+      "description": "Stores public user profile information including their role, status, and services."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/driverDocument" },
+      "description": "Stores documents uploaded by a driver, such as their license. The docId should be the type of document (e.g., 'dni', 'licencia')."
+    },
+    "/drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/driver" },
+      "description": "DEPRECATED. All user data is in /users."
+    },
+    "/rides/{rideId}": {
+      "schema": { "$ref": "#/entities/ride" },
+      "description": "Stores all ride objects and their lifecycle."
+    },
+    "/ride_offers/{offerId}": {
+      "schema": { "$ref": "#/entities/rideOffer" },
+      "description": "Stores ride offers for drivers."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/transaction" },
+      "description": "Stores financial transactions for drivers."
+    },
+    "/driver_weeks/{weekId}": {
+      "schema": { "$ref": "#/entities/driverWeek"},
+      "description": "Weekly performance and payment summary for a driver. ID is {driverId}_{week}."
+    },
+    "/driver_months/{monthId}": {
+      "schema": { "$ref": "#/entities/driverMonth"},
+      "description": "Monthly summary for pool qualification. ID is {driverId}_{month}."
+    },
+    "/monthly_pools/{monthId}": {
+        "schema": { "$ref": "#/entities/monthlyPool"},
+        "description": "Summary of the monthly bonus pool. ID is {month}."
+    },
+    "/admin_logs/{logId}": {
+        "schema": { "$ref": "#/entities/adminLog" },
+        "description": "Stores a log of all actions taken by administrators for auditing purposes."
+    },
+    "/notifications/{notificationId}": {
+        "schema": { "$ref": "#/entities/notification" },
+        "description": "Stores notifications sent to users."
+    }
+  }
+}
+
+    
